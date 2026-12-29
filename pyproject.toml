@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fileintact"
+description = "Find data files that were cut short, are empty, or are really a web page"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE"]
+dynamic = ["version"]
+
+[project.scripts]
+fileintact = "fileintact.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "fileintact.__version__" }
