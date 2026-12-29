@@ -29,7 +29,7 @@ jobs:
         run: py -m pip install https://github.com/Nitin-Alex/fileintact/archive/refs/heads/main.zip
       - name: Use
         run: |
-          fileintact "my downloads"
+          py -m fileintact "my downloads"
           if ($LASTEXITCODE -ne 1) { throw "expected exit code 1" }
           py -m fileintact --list "my downloads"
           if ($LASTEXITCODE -ne 1) { throw "expected exit code 1" }
@@ -61,7 +61,7 @@ jobs:
         run: python3 -m pip install https://github.com/Nitin-Alex/fileintact/archive/refs/heads/main.zip
       - name: Use
         run: |
-          fileintact "my downloads" || test $? = 1
+          python3 -m fileintact "my downloads" || test $? = 1
           python3 -m fileintact --list "my downloads" || test $? = 1
       - name: Without installing
         if: always()

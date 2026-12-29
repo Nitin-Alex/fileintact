@@ -9,7 +9,7 @@ normal name, and some widely used software reads it without complaint, filling
 the missing part with zeros or leaving it out.
 
 ```console
-$ fileintact downloads
+$ python3 -m fileintact downloads
 BROKEN  downloads/air_2021.nc
     cut short: 1,203,404 bytes, should be at least 2,949,120 (1,745,716 missing)
 BROKEN  downloads/granule_17.h5
@@ -56,15 +56,23 @@ anything, use it straight from the download:
 
 ## Use
 
-Type `fileintact`, a space, and the folder that holds your data. Subfolders are
-included. Put quotes around the path if it has spaces in it:
+Give it the folder that holds your data. Subfolders are included. Put quotes
+around the path if it has spaces in it.
+
+Windows:
 
 ```
-fileintact "/home/me/my downloads"
+py -m fileintact "C:\Users\me\my downloads"
 ```
 
-If the terminal can't find `fileintact`, type `python3 -m fileintact` instead
-(`py -m fileintact` on Windows).
+Mac and Linux:
+
+```
+python3 -m fileintact "/home/me/my downloads"
+```
+
+On many computers the short form `fileintact FOLDER` works too. If yours can't
+find it, keep using the longer one.
 
 Files that are fine are only counted. The others are listed with a reason:
 
@@ -74,12 +82,10 @@ Files that are fine are only counted. The others are listed with a reason:
 | `UNSURE` | It could not decide, or messages may be missing | Read the reason, and compare the size with the source |
 | `UNREADABLE` | The file or folder could not be opened | Check the path and your permissions |
 
-Two options change what is shown:
+Two options, typed just before the folder, change what is shown:
 
-```
-fileintact --list FOLDER    only the names of broken files, one per line
-fileintact --all FOLDER     also the files that are fine
-```
+- `--list` shows only the names of broken files, one per line.
+- `--all` also shows the files that are fine.
 
 For scripts, the exit code is 0 if nothing broken was found, 1 if something was,
 and 2 if a file or folder could not be read.
