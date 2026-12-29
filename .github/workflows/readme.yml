@@ -46,33 +46,55 @@ jobs:
           exit 0
 
   mac:
+    runs-on: macos-26-intel # macos-latest is often busy for a long time
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-26-intel] # the first is often busy for a long time
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+        include:
+          - python: Homebrew
+            folder: /usr/local/bin
+          - python: python.org
+            folder: /Library/Frameworks/Python.framework/Versions/Current/bin
+          - python: Apple
+            folder: /usr/bin
     steps:
+      - name: Choose which python3 the terminal finds
+        run: |
+          mkdir "$RUNNER_TEMP/bin"
+          ln -s "${{ matrix.folder }}/python3" "$RUNNER_TEMP/bin/python3"
+          if [ "${{ matrix.python }}" = Apple ]; then
+            rm "$RUNNER_TEMP/bin/python3"
+            printf '#!/bin/sh\nexec /usr/bin/python3 "$@"\n' > "$RUNNER_TEMP/bin/python3"
+            chmod +x "$RUNNER_TEMP/bin/python3"
+          fi
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Make a folder with one good and two damaged files
         run: |
+          python3 -c "import sys; print(sys.version, sys.base_prefix)"
           mkdir "my downloads"
           cd "my downloads"
           python3 -c "import zipfile; zipfile.ZipFile('good.zip', 'w').writestr('a', 'a' * 99)"
           python3 -c "open('cut.zip', 'wb').write(open('good.zip', 'rb').read()[:90])"
           python3 -c "open('page.nc', 'w').write('<html>Please log in</html>')"
-          which -a python3; python3 --version
       - name: Install
+        if: matrix.python != 'Homebrew'
         run: python3 -m pip install https://github.com/Nitin-Alex/fileintact/archive/refs/heads/main.zip
-      - name: Use
+      - name: Homebrew refuses, with the message the README explains
+        if: matrix.python == 'Homebrew'
         run: |
-          python3 -m fileintact "my downloads" || test $? = 1
-          python3 -m fileintact --list "my downloads" || test $? = 1
+          if python3 -m pip install https://github.com/Nitin-Alex/fileintact/archive/refs/heads/main.zip 2> message; then exit 1; fi
+          grep externally-managed-environment message
+      - name: Use
+        if: matrix.python != 'Homebrew'
+        run: |
+          code=0; python3 -m fileintact "my downloads" || code=$?; test $code = 1
+          code=0; python3 -m fileintact --list "my downloads" || code=$?; test $code = 1
       - name: Without installing
-        if: always()
         run: |
           curl -sLO https://github.com/Nitin-Alex/fileintact/archive/refs/heads/main.zip
           unzip -q main.zip
           data="$PWD/my downloads"
-          python3 -m pip uninstall -y fileintact || true
+          if [ "${{ matrix.python }}" != Homebrew ]; then python3 -m pip uninstall -y fileintact; fi
           cd fileintact-main/src
-          python3 -m fileintact "$data" || test $? = 1
+          code=0; python3 -m fileintact "$data" || code=$?; test $code = 1

@@ -45,8 +45,10 @@ Mac and Linux:
 python3 -m pip install https://github.com/Nitin-Alex/fileintact/archive/refs/heads/main.zip
 ```
 
-If it says `externally-managed-environment`, or you would rather not install
-anything, use it straight from the download:
+If it says `externally-managed-environment`, nothing is wrong with your computer:
+Python from Homebrew on a Mac, and from many Linux systems, refuses installs like
+this one. In that case, or if you would rather not install anything, use it
+straight from the download:
 
 1. On the [GitHub page](https://github.com/Nitin-Alex/fileintact), press **Code**,
    then **Download ZIP**, and unzip it.
