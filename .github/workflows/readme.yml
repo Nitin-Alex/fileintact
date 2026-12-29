@@ -46,7 +46,11 @@ jobs:
           exit 0
 
   mac:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-26-intel] # the first is often busy for a long time
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - name: Make a folder with one good and two damaged files
