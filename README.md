@@ -66,17 +66,24 @@ for result in scan("downloads"):
 
 - **It finds missing data, not wrong data.** Changed values inside a file of the
   right length need a checksum from whoever published the file.
-- **A GRIB file cut exactly between two messages looks complete.** Nothing in
-  the file says how many messages there should be. The same goes for a FITS file
-  cut exactly between two parts, and a gzip file cut between two parts. Such cuts
-  are rare, and passing `expected_size` from Python catches them all.
+- **A GRIB file that lost whole messages looks complete on its own.** Nothing in
+  the file says how many there should be. In a folder with at least three similar
+  files, such as one per forecast step, `fileintact` compares each with those next
+  to it and reports one that holds less as "unsure". It cannot see this in a lone
+  file, in files damaged in the same way side by side, in the first of a series
+  (unless ensemble members are missing), or when only some dates or steps are
+  missing.
+- **A FITS or gzip file cut exactly between two parts looks complete too.** This
+  is rare.
+- **Passing `expected_size` from Python catches all of these.**
 - **A complete FITS file can be called broken if it was badly written.** The
   format requires a file to be filled up to a full block. One that isn't may have
   lost its later parts, so it is reported.
 - **In other formats, lost filler bytes at the end are not reported**, because no
   data is lost.
 - **"Unsure" means it could not decide.** The file may be a format it does not
-  know, or may not record its own length.
+  know, may not record its own length, or may hold less than similar files.
+  `--list` leaves these out, so look at the full output too.
 
 ## How it was made
 

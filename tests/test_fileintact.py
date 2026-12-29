@@ -291,6 +291,74 @@ class Checks(FileTest):
                 self.assertIn(self.status(name, bytes(bad)), (OK, BROKEN, UNKNOWN))
 
 
+def field(number, member=None, level=0):
+    """A GRIB2 message with just enough inside to say what it holds."""
+    section = b"\4\0\0" + (0 if member is None else 1).to_bytes(2, "big")
+    section += bytes([0, number]) + b"\0" * 11
+    section += bytes([100, 0]) + level.to_bytes(4, "big") + b"\xff" * 6
+    if member is not None:
+        section += bytes([3, member, 50])
+    section = (len(section) + 4).to_bytes(4, "big") + section
+    body = (21).to_bytes(4, "big") + b"\1" + b"\0" * 16 + section
+    head = b"GRIB\0\0\0\2" + (16 + len(body) + 4).to_bytes(8, "big")
+    return head + body + b"7777"
+
+
+class Series(FileTest):
+    def unsure(self, files):
+        for old in self.folder.iterdir():
+            old.unlink()
+        for name, fields in files.items():
+            self.write(name, b"".join(fields))
+        results = list(scan(self.folder))
+        self.assertEqual(len(results), len(files))
+        self.assertEqual({r.status for r in results} - {OK, UNKNOWN}, set())
+        return [Path(r.path).name for r in results if r.status == UNKNOWN]
+
+    def steps(self, fields):
+        return {f"gfs.f{step:03d}.grib2": list(fields) for step in range(5)}
+
+    def test_file_that_lost_its_last_messages(self):
+        for step in range(1, 5):
+            files = self.steps([field(n, level=lv) for n in (1, 2) for lv in (5, 9)])
+            self.assertEqual(self.unsure(files), [])
+            name = f"gfs.f{step:03d}.grib2"
+            files[name] = files[name][:3]
+            self.assertEqual(self.unsure(files), [name])
+
+    def test_first_step_may_hold_less(self):
+        files = self.steps([field(1), field(2)])
+        files["gfs.f000.grib2"].pop()
+        self.assertEqual(self.unsure(files), [])
+
+    def test_missing_ensemble_members(self):
+        for step in range(5):
+            files = self.steps([field(1, member) for member in range(10)])
+            name = f"gfs.f{step:03d}.grib2"
+            files[name] = files[name][::3]
+            self.assertEqual(self.unsure(files), [name])
+
+    def test_names_with_a_random_part(self):
+        names = ["ab12cd3e_3h", "00aa11bb_6h", "ffee00a1_9h", "1234abcd_12h"]
+        files = {f"{n}.grib2": [field(1, m) for m in range(9)] for n in names}
+        files["ffee00a1_9h.grib2"].pop()
+        self.assertEqual(self.unsure(files), ["ffee00a1_9h.grib2"])
+
+    def test_different_downloads_are_not_compared(self):
+        files = self.steps([field(1), field(2)])
+        files["gfs.f002.grib2"] = [field(3)]
+        self.assertEqual(self.unsure(files), [])
+        self.assertEqual(self.unsure({"a1.grib2": [field(1)] * 2, "a2.grib2": [field(1)]}), [])
+
+    def test_missing_messages_do_not_change_the_exit_code(self):
+        files = self.steps([field(1), field(2)])
+        files["gfs.f002.grib2"].pop()
+        self.unsure(files)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(main([str(self.folder)]), 0)
+        self.assertIn("messages may be missing: it has 1", out.getvalue())
+
+
 class NotData(FileTest):
     def test_web_pages_and_server_errors(self):
         for text in (
