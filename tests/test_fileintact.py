@@ -191,10 +191,7 @@ HARMLESS_OR_HIDDEN = {
         set(range(len(grib1()), len(grib1()) + 41)) | set(range(len(b) - 3, len(b)))
     ),
     "bulletin.grib": lambda b: set(range(16, b.index(b"GRIB") + 4)),
-    "image.fits": lambda b: (
-        set(range(2880 + 4800, 2880 + 5760 + 1))
-        | set(range(2880 + 5760 + 2880 + 4800, len(b)))
-    ),
+    "image.fits": lambda b: {2880 + 5760},
     "two_parts.gz": lambda b: {len(gzip.compress(b"hello"))},
     "padded.gz": lambda b: set(range(len(b) - 100, len(b))),
 }
@@ -242,8 +239,20 @@ class Checks(FileTest):
     def test_grib_without_end_marker(self):
         self.assertEqual(self.status("a.grib", grib2()[:-4] + b"xxxx"), BROKEN)
 
-    def test_fits_cut_in_filler_is_unsure(self):
-        self.assertEqual(self.status("a.fits", fits(parts=1, pad=False)), UNKNOWN)
+    def test_fits_cut_in_filler(self):
+        result = check(self.write("a.fits", fits(parts=1, pad=False)))
+        self.assertEqual(result.status, BROKEN)
+        self.assertIn("badly written", result.reason)
+
+    def test_expected_size_finds_every_cut(self):
+        for name, data in GOOD.items():
+            path = self.write(name, data)
+            self.assertEqual(check(path, expected_size=len(data)).status, OK)
+            self.assertEqual(check(path, expected_size=len(data) - 1).status, BROKEN)
+            for size in range(len(data) - 1, -1, -1):
+                os.truncate(path, size)
+                result = check(path, expected_size=len(data))
+                self.assertEqual(result.status, BROKEN, f"{name} cut at {size}")
 
     def test_netcdf_with_unknown_record_count(self):
         data = netcdf(records=2**32 - 1)

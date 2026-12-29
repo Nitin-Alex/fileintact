@@ -55,6 +55,9 @@ result = check("air_2021.nc")
 if result.broken:
     print(result.reason)
 
+# A download tool that knows the right size can pass it in.
+check("air_2021.nc", expected_size=2949120)
+
 for result in scan("downloads"):
     print(result.path, result.status)  # "ok", "broken", "unknown" or "error"
 ```
@@ -65,8 +68,13 @@ for result in scan("downloads"):
   right length need a checksum from whoever published the file.
 - **A GRIB file cut exactly between two messages looks complete.** Nothing in
   the file says how many messages there should be. The same goes for a FITS file
-  cut exactly between two parts, and a gzip file cut between two parts.
-- **Filler bytes at the end are not missed**, because no data is lost.
+  cut exactly between two parts, and a gzip file cut between two parts. Such cuts
+  are rare, and passing `expected_size` from Python catches them all.
+- **A complete FITS file can be called broken if it was badly written.** The
+  format requires a file to be filled up to a full block. One that isn't may have
+  lost its later parts, so it is reported.
+- **In other formats, lost filler bytes at the end are not reported**, because no
+  data is lost.
 - **"Unsure" means it could not decide.** The file may be a format it does not
   know, or may not record its own length.
 

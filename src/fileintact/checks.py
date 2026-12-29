@@ -328,9 +328,12 @@ def check_fits(r):
         r.need(pos + size)
         pos += size + (-size % BLOCK)
         if pos > r.size:
-            # Some programs forget the filler, and then nothing is missing. But
-            # a cut that lands in the filler loses any parts that came after it.
-            raise Unsure("it stops before the end of a block: later parts may be missing")
+            # The data so far is whole, but a cut that lands in the filler loses
+            # any parts that came after it, and a proper file is always filled.
+            raise Broken(
+                "cut short or badly written: it stops before the end of a block, "
+                "so later parts may be missing"
+            )
         if pos == r.size:
             return
         following = r.upto(pos, 8)
@@ -508,8 +511,13 @@ def not_data(head, size):
     return None
 
 
-def check(path):
-    """Check one file and return a Result. Never changes the file."""
+def check(path, expected_size=None):
+    """Check one file and return a Result. Never changes the file.
+
+    If you know how many bytes the file should have, for example because the
+    server said so, pass expected_size. Any other size is then broken, which
+    catches every cut in every format.
+    """
     path = os.fspath(path)
     suffix = os.path.splitext(path)[1].lower()
     named_as_data = suffix in DATA_SUFFIXES
@@ -517,6 +525,10 @@ def check(path):
     try:
         with open(path, "rb") as handle:
             r = Reader(handle)
+            if expected_size is not None and r.size != expected_size:
+                word = "cut short" if r.size < expected_size else "wrong size"
+                reason = f"{word}: {r.size:,} bytes, expected {expected_size:,}"
+                return Result(path, BROKEN, None, reason)
             if r.size == 0:
                 if named_as_data:
                     return Result(path, BROKEN, None, "empty: 0 bytes")
