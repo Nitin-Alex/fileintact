@@ -29,24 +29,62 @@ file is read. gzip does not, so gzip files are read from start to end.
 
 ## Install
 
-It is not on PyPI yet. From a copy of this repository:
+You need [Python](https://www.python.org/downloads/) 3.9 or later. Open a terminal
+(PowerShell on Windows, Terminal on Mac and Linux) and run the line for your
+computer.
+
+Windows:
 
 ```
-pip install .
+py -m pip install https://github.com/Nitin-Alex/fileintact/archive/refs/heads/main.zip
 ```
+
+Mac and Linux:
+
+```
+python3 -m pip install https://github.com/Nitin-Alex/fileintact/archive/refs/heads/main.zip
+```
+
+If it says `externally-managed-environment`, or you would rather not install
+anything, use it straight from the download:
+
+1. On the [GitHub page](https://github.com/Nitin-Alex/fileintact), press **Code**,
+   then **Download ZIP**, and unzip it.
+2. In the terminal, type `cd`, a space, and the path of the `src` folder inside the
+   unzipped folder. Press Enter.
+3. Run `python3 -m fileintact FOLDER` (`py -m fileintact FOLDER` on Windows).
 
 ## Use
 
+Type `fileintact`, a space, and the folder that holds your data. Subfolders are
+included. Put quotes around the path if it has spaces in it:
+
 ```
-fileintact FOLDER           list broken files, with a reason for each
-fileintact --list FOLDER    only the names, one per line, to download again
-fileintact --all FOLDER     also show the files that are fine
+fileintact "/home/me/my downloads"
 ```
 
-The exit code is 0 if nothing broken was found, 1 if something was, and 2 if a
-file or folder could not be read.
+If the terminal can't find `fileintact`, type `python3 -m fileintact` instead
+(`py -m fileintact` on Windows).
 
-From Python:
+Files that are fine are only counted. The others are listed with a reason:
+
+| Word | Meaning | What to do |
+| --- | --- | --- |
+| `BROKEN` | Cut short, damaged, empty, or not data at all | Download it again |
+| `UNSURE` | It could not decide, or messages may be missing | Read the reason, and compare the size with the source |
+| `UNREADABLE` | The file or folder could not be opened | Check the path and your permissions |
+
+Two options change what is shown:
+
+```
+fileintact --list FOLDER    only the names of broken files, one per line
+fileintact --all FOLDER     also the files that are fine
+```
+
+For scripts, the exit code is 0 if nothing broken was found, 1 if something was,
+and 2 if a file or folder could not be read.
+
+### From Python
 
 ```python
 from fileintact import check, scan
