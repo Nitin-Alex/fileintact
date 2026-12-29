@@ -4,7 +4,7 @@ name: readme steps
 
 on:
   push:
-    paths: [README.md, pyproject.toml, .github/workflows/readme.yml]
+    paths: [README.md, pyproject.toml, setup.cfg, .github/workflows/readme.yml]
   workflow_dispatch:
 
 permissions:
@@ -29,10 +29,10 @@ jobs:
         run: py -m pip install https://github.com/Nitin-Alex/fileintact/archive/refs/heads/main.zip
       - name: Use
         run: |
-          py -m fileintact "my downloads"
-          if ($LASTEXITCODE -ne 1) { throw "expected exit code 1" }
-          py -m fileintact --list "my downloads"
-          if ($LASTEXITCODE -ne 1) { throw "expected exit code 1" }
+          py -m fileintact "my downloads" | Tee-Object -Variable out
+          if ($LASTEXITCODE -ne 1 -or "$out" -notmatch "1 complete, 2 broken") { throw "wrong result" }
+          py -m fileintact --list "my downloads" | Tee-Object -Variable out
+          if ($LASTEXITCODE -ne 1 -or "$out" -notmatch "cut.zip") { throw "wrong result" }
           exit 0
       - name: Without installing
         run: |
@@ -41,8 +41,8 @@ jobs:
           py -m pip uninstall -y fileintact
           $data = Resolve-Path "my downloads"
           cd unzipped/fileintact-main/src
-          py -m fileintact "$data"
-          if ($LASTEXITCODE -ne 1) { throw "expected exit code 1" }
+          py -m fileintact "$data" | Tee-Object -Variable out
+          if ($LASTEXITCODE -ne 1 -or "$out" -notmatch "1 complete, 2 broken") { throw "wrong result" }
           exit 0
 
   mac:
@@ -88,8 +88,8 @@ jobs:
       - name: Use
         if: matrix.python != 'Homebrew'
         run: |
-          code=0; python3 -m fileintact "my downloads" || code=$?; test $code = 1
-          code=0; python3 -m fileintact --list "my downloads" || code=$?; test $code = 1
+          code=0; python3 -m fileintact "my downloads" > out || code=$?; cat out; test $code = 1; grep -q "1 complete, 2 broken" out
+          code=0; python3 -m fileintact --list "my downloads" > out || code=$?; cat out; test $code = 1; grep -q "cut.zip" out
       - name: Without installing
         run: |
           curl -sLO https://github.com/Nitin-Alex/fileintact/archive/refs/heads/main.zip
@@ -97,4 +97,4 @@ jobs:
           data="$PWD/my downloads"
           if [ "${{ matrix.python }}" != Homebrew ]; then python3 -m pip uninstall -y fileintact; fi
           cd fileintact-main/src
-          code=0; python3 -m fileintact "$data" || code=$?; test $code = 1
+          code=0; python3 -m fileintact "$data" > out || code=$?; cat out; test $code = 1; grep -q "1 complete, 2 broken" out
