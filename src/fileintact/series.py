@@ -13,6 +13,7 @@ from collections import defaultdict
 from .checks import OK, UNKNOWN, Broken, Reader, next_grib
 
 NUMBER_OR_HASH = re.compile(r"[0-9a-f]{8,}|\d+")
+HERBIE_HASH = re.compile(r"^subset_[0-9a-f]{8}__")
 
 
 def grib2_fields(r, pos, end, discipline):
@@ -84,7 +85,7 @@ def lacks_something(file, one, other, first):
 
 def series_key(path):
     """Split a name into the part a series shares and the numbers that vary."""
-    name = os.path.basename(path).lower()
+    name = HERBIE_HASH.sub("subset_", os.path.basename(path).lower())
     numbers = [int(n) for n in NUMBER_OR_HASH.findall(name) if n.isdigit()]
     return NUMBER_OR_HASH.sub("#", name), numbers
 

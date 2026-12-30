@@ -186,7 +186,11 @@ HARMLESS_OR_HIDDEN = {
     "offset64.nc": lambda b: {len(b) - 1, len(b) - 2},
     "cdf5.nc": lambda b: {len(b) - 1, len(b) - 2},
     "no_records_yet.nc": lambda b: {len(b) - 1, len(b) - 2},
-    "several.grib": lambda b: {len(grib1()), len(grib1() + grib2())},
+    "several.grib": lambda b: {
+        len(messages) + extra
+        for messages in (grib1(), grib1() + grib2())
+        for extra in (0, 1)
+    },
     "gaps.grib": lambda b: (
         set(range(len(grib1()), len(grib1()) + 41)) | set(range(len(b) - 3, len(b)))
     ),
@@ -235,6 +239,12 @@ class Checks(FileTest):
         data = big_grib1()
         self.assertEqual(self.status("a.grib", data), OK)
         self.assertEqual(self.status("a.grib", data[:-1]), BROKEN)
+
+    def test_grib_with_one_byte_of_the_next_message(self):
+        # Herbie's downloads from ECMWF have this after every message.
+        data = (grib2() + b"G") * 3
+        self.assertEqual(self.status("a.grib2", data), OK)
+        self.assertEqual(self.status("a.grib2", data + b"RI"), BROKEN)
 
     def test_grib_without_end_marker(self):
         self.assertEqual(self.status("a.grib", grib2()[:-4] + b"xxxx"), BROKEN)
@@ -343,6 +353,12 @@ class Series(FileTest):
         files = {f"{n}.grib2": [field(1, m) for m in range(9)] for n in names}
         files["ffee00a1_9h.grib2"].pop()
         self.assertEqual(self.unsure(files), ["ffee00a1_9h.grib2"])
+
+    def test_herbie_names_with_only_digits_in_the_random_part(self):
+        names = ["88b2dcde__3h", "88129271__6h", "88890f20__9h"]
+        files = {f"subset_{n}.grib2": [field(1, m) for m in range(9)] for n in names}
+        files["subset_88129271__6h.grib2"].pop()
+        self.assertEqual(self.unsure(files), ["subset_88129271__6h.grib2"])
 
     def test_different_downloads_are_not_compared(self):
         files = self.steps([field(1), field(2)])

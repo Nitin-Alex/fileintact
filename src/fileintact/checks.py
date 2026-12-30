@@ -277,6 +277,8 @@ def check_grib(r):
         messages += 1
         end = pos + length
         pos = next_grib(r, end)
+    if r.size == end + 1:
+        return  # some downloaders take one byte too many from a larger file
     tail = r.upto(max(end, r.size - 3), 3).lstrip(b"\0")
     if tail and b"GRIB".startswith(tail):
         raise Broken(f"cut short: ends at the start of message {messages + 1}")
