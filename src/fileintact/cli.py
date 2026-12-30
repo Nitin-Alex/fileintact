@@ -7,8 +7,10 @@ from collections import Counter
 from . import __version__
 from .checks import BROKEN, ERROR, OK, UNKNOWN
 from .scan import scan
+from .series import NOT_COMPARED
 
 LABELS = {BROKEN: "BROKEN", UNKNOWN: "UNSURE", ERROR: "UNREADABLE", OK: "ok"}
+NEXT_STEP = "to be sure: compare it with the source, or download it again"
 
 
 def main(argv=None):
@@ -38,9 +40,11 @@ def main(argv=None):
             stream.reconfigure(errors="surrogateescape" if keep else "backslashreplace")
 
     counts = Counter()
+    not_compared = 0
     for path in args.paths:
         for result in scan(path):
             counts[result.status] += 1
+            not_compared += result.reason == NOT_COMPARED
             if args.list:
                 if result.status == BROKEN:
                     print(result.path)
@@ -48,14 +52,24 @@ def main(argv=None):
                     print(f"{result.path}: {result.reason}", file=sys.stderr)
             elif result.status != OK or args.all:
                 print(f"{LABELS[result.status]}  {result.path}\n    {result.reason}")
+                if result.status == UNKNOWN:
+                    print(f"    {NEXT_STEP}")
 
     if not args.list:
         total = sum(counts.values())
         print(
-            f"{total:,} data files: {counts[OK]:,} complete, "
+            f"{total:,} data file{'s' * (total != 1)}: {counts[OK]:,} complete, "
             f"{counts[BROKEN]:,} broken, {counts[UNKNOWN]:,} unsure, "
             f"{counts[ERROR]:,} unreadable"
         )
+        if not_compared:
+            print(
+                f"Note: {not_compared:,} of the complete files could still lack whole "
+                "GRIB messages.\n    There were too few similar files in the same "
+                "folder to compare with.\n    To be sure, compare the file size with "
+                "the source."
+                + ("" if args.all else " Add --all to see which files.")
+            )
     if counts[ERROR]:
         return 2
     return 1 if counts[BROKEN] else 0

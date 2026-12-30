@@ -13,6 +13,11 @@ from collections import defaultdict
 from .checks import OK, UNKNOWN, Broken, Reader, next_grib
 
 NUMBER_OR_HASH = re.compile(r"[0-9a-f]{8,}|\d+")
+# The reason given for a GRIB file that is fine as far as it goes.
+NOT_COMPARED = (
+    "nothing is cut short, but whole messages could be missing: "
+    "there are too few similar files next to it to tell"
+)
 HERBIE_HASH = re.compile(r"^subset_[0-9a-f]{8}__")
 
 
@@ -91,12 +96,16 @@ def series_key(path):
 
 
 def compare(results):
-    """Take the results for one folder, and mark GRIB files that look short."""
+    """Take the results for one folder, and mark GRIB files that look short.
+
+    Those that had nothing to be compared with stay ok, but the reason says so.
+    """
     series = defaultdict(list)
     for index, result in enumerate(results):
         if result.format == "GRIB" and result.status == OK:
             shared, numbers = series_key(result.path)
             series[shared, len(numbers)].append((numbers, index))
+            results[index] = result._replace(reason=NOT_COMPARED)
 
     for files in series.values():
         if len(files) < 3:
@@ -117,4 +126,6 @@ def compare(results):
                     reason=f"messages may be missing: it has {count:,}, and similar "
                     f"files next to it have {one_count:,} and {other_count:,}",
                 )
+            elif fields.keys() & one.keys() & other.keys():
+                results[index] = results[index]._replace(reason="complete")
     return results

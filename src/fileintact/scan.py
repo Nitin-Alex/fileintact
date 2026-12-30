@@ -15,7 +15,7 @@ def scan(path):
     """
     path = os.fspath(path)
     if not os.path.isdir(path):
-        yield check(path)
+        yield from compare([check(path)])
         return
 
     problems = []

@@ -76,18 +76,31 @@ python3 -m fileintact "/home/me/my downloads"
 On many computers the short form `fileintact FOLDER` works too. If yours can't
 find it, keep using the longer one.
 
-Files that are fine are only counted. The others are listed with a reason:
+Files that are fine are only counted. The others are listed with a reason, and
+those it is unsure about also with what to do next:
+
+```console
+$ python3 -m fileintact forecast
+UNSURE  forecast/ens_66h.grib2
+    messages may be missing: it has 15, and similar files next to it have 50 and 50
+    to be sure: compare it with the source, or download it again
+5 data files: 4 complete, 0 broken, 1 unsure, 0 unreadable
+```
 
 | Word | Meaning | What to do |
 | --- | --- | --- |
 | `BROKEN` | Cut short, damaged, empty, or not data at all | Download it again |
-| `UNSURE` | It could not decide, or messages may be missing | Read the reason, and compare the size with the source |
+| `UNSURE` | It could not decide, or messages may be missing | Compare it with the source, or download it again |
 | `UNREADABLE` | The file or folder could not be opened | Check the path and your permissions |
 
 Two options, typed just before the folder, change what is shown:
 
 - `--list` shows only the names of broken files, one per line.
 - `--all` also shows the files that are fine.
+
+GRIB files with too few similar files next to them are counted as complete if
+nothing is cut short, but a note at the end says that whole messages could still
+be missing. `--all` shows which files these are.
 
 For scripts, the exit code is 0 if nothing broken was found, 1 if something was,
 and 2 if a file or folder could not be read.
@@ -116,9 +129,9 @@ for result in scan("downloads"):
   the file says how many there should be. In a folder with at least three similar
   files, such as one per forecast step, `fileintact` compares each with those next
   to it and reports one that holds less as "unsure". It cannot see this in a lone
-  file, in files damaged in the same way side by side, in the first of a series
-  (unless ensemble members are missing), or when only some dates or steps are
-  missing.
+  file (a note says so), in files damaged in the same way side by side, in the
+  first of a series (unless ensemble members are missing), or when only some dates
+  or steps are missing.
 - **A FITS or gzip file cut exactly between two parts looks complete too.** This
   is rare.
 - **Passing `expected_size` from Python catches all of these.**

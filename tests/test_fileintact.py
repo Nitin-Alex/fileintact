@@ -422,6 +422,32 @@ class Command(FileTest):
         self.assertEqual(self.run_it("--list", self.folder), (1, f"{bad}\n"))
         self.assertEqual(len(list(scan(self.folder))), 2)
 
+    def test_unsure_says_what_to_do(self):
+        for step, members in ((3, 9), (6, 4), (9, 9), (12, 9)):
+            data = b"".join(field(1, m) for m in range(members))
+            self.write(f"ens_{step}h.grib2", data)
+        out = self.run_it(self.folder)[1]
+        self.assertIn("has 4, and similar files next to it have 9 and 9\n    to be sure:", out)
+        self.assertEqual(out.count("to be sure"), 1)
+        self.assertNotIn("Note:", out)
+
+    def test_note_about_grib_files_that_were_not_compared(self):
+        lone = self.write("lone.grib2", field(1))
+        self.write("good.nc", GOOD["classic.nc"])
+        for target, total in ((self.folder, "2 data files: 2"), (lone, "1 data file: 1")):
+            code, out = self.run_it(target)
+            self.assertEqual(code, 0)
+            self.assertIn(total + " complete", out)
+            self.assertIn("Note: 1 of the complete files could still lack", out)
+        out = self.run_it("--all", self.folder)[1]
+        self.assertIn("lone.grib2\n    nothing is cut short, but whole messages", out)
+        self.assertEqual(self.run_it("--list", self.folder), (0, ""))
+
+    def test_files_with_other_contents_do_not_count_as_compared(self):
+        for step in range(3):
+            self.write(f"run_{step}.grib2", field(step))
+        self.assertIn("Note: 3 of the complete files", self.run_it(self.folder)[1])
+
     def test_nothing_broken(self):
         self.write("good.nc", GOOD["classic.nc"])
         self.assertEqual(self.run_it(self.folder)[0], 0)
